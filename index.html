@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>銀行・支店コード検索</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f0;--card:#fff;--ink:#16302a;--sub:#5b6f69;--line:#c5d6ce;--acc:#0b6b55;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c19;--card:#172824;--ink:#e3efea;--sub:#93aaa2;--line:#2e4740;--acc:#59c7a5;--on:#08211a}}
+body{margin:0 auto;max-width:36rem;padding:16px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+h1{font-size:1.3rem;margin:0}
+small,.sub{color:var(--sub);font-size:.8rem}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:10px}
+input{width:100%;box-sizing:border-box;margin:8px 0}
+nav{display:flex;gap:6px;margin:12px 0}
+nav button{flex:1}
+button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+ul{list-style:none;padding:0;margin:0;background:var(--card);border-radius:8px}
+li{display:flex;border-bottom:1px solid var(--line)}
+li button{border:0;background:none}
+li .main{flex:1;text-align:left}
+.code{display:inline-block;min-width:3.2em;font-size:1.25rem;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--acc)}
+.top{display:flex;margin:12px 0;border-bottom:2px solid var(--acc)}
+.top button{flex:1;border-radius:8px 8px 0 0;border-bottom:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;background:var(--card);padding:14px;border-radius:8px}
+dd{margin:0;font-size:1.15rem;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<h1>銀行・支店コード検索</h1>
+<div class="top">
+ <button id="t-code" aria-pressed="true">銀行コード検索</button>
+ <button id="t-yucho" aria-pressed="false">ゆうちょ変換</button>
+</div>
+<section id="p-code">
+<small id="status" role="status">データを読み込んでいます…</small>
+<nav>
+ <button data-tab="search">検索</button>
+ <button data-tab="fav">お気に入り</button>
+ <button data-tab="hist">履歴</button>
+</nav>
+<div id="tools"></div>
+<ul id="list"></ul>
+<p class="sub">データ出典：zengin-code/source-data（MIT、非公式のオープンデータ）。振込の前には金融機関の公式情報も確認してください。</p>
+</section>
+<section id="p-yucho" hidden>
+ <label for="kigo">記号（5桁）</label>
+ <input id="kigo" inputmode="numeric" placeholder="例：10180">
+ <label for="bango">番号（最大8桁）</label>
+ <input id="bango" inputmode="numeric" placeholder="例：12345671">
+ <p class="sub">記号と番号の間に1桁の数字がある場合、その数字は入力しません。</p>
+ <div id="result" aria-live="polite"></div>
+ <p class="sub">入力した記号・番号は保存も送信もしません。振込の前に、通帳の記載か<a href="https://www.jp-bank.japanpost.jp/kojin/sokin/koza/kj_sk_kz_furikomi_ksk.html" target="_blank" rel="noopener">ゆうちょ銀行の公式ページ</a>で確認してください。</p>
+</section>
+<script>
+function yucho(kigo,bango){
+  const d=s=>s.normalize('NFKC').replace(/[\s\-ー－‐]/g,'');
+  const k=d(kigo), b=d(bango);
+  if(!/^[01]\d{4}$/.test(k)) return {error:'記号は、1か0で始まる5桁の数字で入力してください。'};
+  const sogo=k[0]==='1';
+  if(sogo&&!/^\d{1,7}1$/.test(b)) return {error:'記号が1で始まる場合、番号は末尾が1の数字（最大8桁）です。'};
+  if(!sogo&&!/^\d{1,6}$/.test(b)) return {error:'記号が0で始まる場合、番号は6桁以内の数字です。'};
+  const code=k.slice(1,3)+(sogo?'8':'9');
+  return {code,name:[...code].map(c=>'〇一二三四五六七八九'[c]).join(''),
+    yomi:[...code].map(c=>['ゼロ','イチ','ニ','サン','ヨン','ゴ','ロク','ナナ','ハチ','キュウ'][c]).join(''),
+    type:sogo?'普通':'当座',number:(sogo?b.slice(0,-1):b).padStart(7,'0')};
+}
+function convert(){
+  const out=document.getElementById('result'), k=document.getElementById('kigo').value, b=document.getElementById('bango').value;
+  out.textContent='';
+  if(!k||!b) return;
+  const r=yucho(k,b);
+  if(r.error){out.textContent=r.error;return}
+  const dl=document.createElement('dl');
+  for(const [t,v] of [['銀行名','ゆうちょ銀行（9900）'],['支店名',r.name+'（'+r.yomi+'）'],['支店コード',r.code],['預金種目',r.type],['口座番号',r.number]]){
+    const dt=document.createElement('dt'), dd=document.createElement('dd');
+    dt.textContent=t; dd.textContent=v; dl.append(dt,dd);
+  }
+  out.append(dl);
+}
+for(const id of ['kigo','bango']) document.getElementById(id).oninput=convert;
+for(const t of ['code','yucho']) document.getElementById('t-'+t).onclick=()=>{
+  for(const x of ['code','yucho']){
+    document.getElementById('p-'+x).hidden=x!==t;
+    document.getElementById('t-'+x).setAttribute('aria-pressed',x===t);
+  }
+};
+</script>
+<script>
+const BASES=['https://cdn.jsdelivr.net/gh/zengin-code/source-data@master/data/',
+ 'https://raw.githubusercontent.com/zengin-code/source-data/master/data/'];
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let banks=load('banks',null), branches={}, bank=null, tab='search', q='';
+let fav=load('fav',[]), hist=load('hist',[]);
+
+async function get(path,key){
+  for(const base of BASES){
+    try{
+      const r=await fetch(base+path,{cache:'no-cache'});
+      if(!r.ok) continue;
+      const data=await r.json();
+      save(key,data); save(key+':at',Date.now());
+      return {data,fresh:true};
+    }catch{}
+  }
+  return {data:load(key,null),fresh:false};
+}
+async function refresh(){
+  const r=await get('banks.json','banks');
+  if(r.data) banks=r.data;
+  branches={};
+  const at=load('banks:at',null);
+  $('status').textContent=!banks?'データを取得できません。アプリ内のプレビューでは外部通信ができないことがあります。ファイルを保存して、SafariやChromeなどのブラウザで開いてください。'
+    :(r.fresh?'最新データを取得しました：':'通信できないため保存済みデータを表示中：')+new Date(at).toLocaleString('ja-JP');
+  if(bank) await openBank(bank); else render();
+}
+async function openBank(code){
+  bank=code; q=''; render();
+  if(!branches[code]){
+    const r=await get('branches/'+code+'.json','br'+code);
+    if(r.data) branches[code]=r.data;
+    else $('status').textContent='支店データを取得できませんでした。';
+  }
+  render();
+}
+// 全角半角・カタカナ・小書き文字・長音の違いを吸収する
+const norm=s=>(s||'').normalize('NFKC').toLowerCase()
+  .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
+  .replace(/[ぁぃぅぇぉっゃゅょ]/g,c=>String.fromCharCode(c.charCodeAt(0)+1))
+  .replace(/[-−‐－―]/g,'ー').replace(/\s/g,'');
+function search(dict){
+  let n=norm(q).replace(/(銀行|支店)$/,'');
+  const all=Object.values(dict||{});
+  if(!n) return all;
+  if(/^\d+$/.test(n)) return all.filter(x=>x.code.startsWith(n));
+  const score=x=>{
+    const f=[x.name,x.hira,x.kana,x.roma].map(norm);
+    return f.includes(n)?0:f.some(v=>v.startsWith(n))?1:f.some(v=>v.includes(n))?2:9;
+  };
+  return all.map(x=>[score(x),x]).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+}
+const key=i=>i.b+'-'+(i.s||'');
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function row(item,onClick){
+  const li=el('li',''), main=el('button','','main');
+  main.append(el('span',item.s||item.b,'code'),' '+(item.s?item.sn+'（'+item.bn+' '+item.b+'）':item.bn));
+  const now=banks&&banks[item.b];
+  if(banks&&(!now||now.name!==item.bn)) main.append(el('small',' ※データが変更されています'));
+  main.onclick=onClick;
+  const on=fav.some(f=>key(f)===key(item)), star=el('button',on?'★':'☆');
+  star.setAttribute('aria-label',on?'お気に入りから削除':'お気に入りに追加');
+  star.onclick=()=>{fav=on?fav.filter(f=>key(f)!==key(item)):[item,...fav];save('fav',fav);render()};
+  li.append(main,star); $('list').append(li);
+}
+function pick(item){
+  hist=[item,...hist.filter(h=>key(h)!==key(item))].slice(0,50); save('hist',hist);
+  const text=item.s?`${item.bn}（${item.b}） ${item.sn}（${item.s}）`:`${item.bn}（${item.b}）`;
+  $('status').textContent='履歴に保存しました：'+text;
+  navigator.clipboard?.writeText(text).then(()=>$('status').textContent='コピーしました：'+text).catch(()=>{});
+}
+function renderList(){
+  $('list').textContent='';
+  if(tab!=='search'){
+    const items=tab==='fav'?fav:hist;
+    items.forEach(i=>row(i,()=>pick(i)));
+    if(!items.length) $('list').append(el('li',tab==='fav'?'☆を押すと、ここに登録されます。':'検索結果を選ぶと、ここに残ります。'));
+    return;
+  }
+  const dict=bank?branches[bank]:banks;
+  if(!dict||(bank&&!banks?.[bank])) return;
+  const found=search(dict), bn=bank&&banks[bank].name;
+  found.slice(0,100).forEach(x=>{
+    const item=bank?{b:bank,bn,s:x.code,sn:x.name}:{b:x.code,bn:x.name};
+    row(item,()=>{pick(item); if(!bank) openBank(x.code)});
+  });
+  if(!found.length) $('list').append(el('li','見つかりません。読み方か番号を短くしてみてください。'));
+  if(found.length>100) $('list').append(el('li','ほか'+(found.length-100)+'件。文字を足して絞り込んでください。'));
+}
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+  const tools=$('tools'); tools.textContent='';
+  if(tab==='search'){
+    if(bank){
+      const back=el('button','銀行を選び直す');
+      back.onclick=()=>{bank=null;q='';render()};
+      tools.append(back,el('p',(banks?.[bank]?.name||'この銀行は現在のデータにありません')+'（'+bank+'）の支店'));
+    }
+    const input=el('input','');
+    input.placeholder=bank?'支店名・読み・支店コード':'銀行名・読み・銀行コード';
+    input.setAttribute('aria-label',input.placeholder);
+    input.value=q; input.oninput=()=>{q=input.value;renderList()};
+    tools.append(input);
+  }else if(tab==='hist'&&hist.length){
+    const clear=el('button','履歴を消去');
+    clear.onclick=()=>{hist=[];save('hist',hist);render()};
+    tools.append(clear);
+  }
+  renderList();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+render();
+refresh();
+setInterval(refresh,6*60*60*1000);
+</script>
+</body>
+</html>
