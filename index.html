@@ -7,6 +7,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0b6b55">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{color-scheme:light;--bg:#eef3f0;--card:#fff;--ink:#16302a;--sub:#5b6f69;--line:#c5d6ce;--acc:#0b6b55;--on:#fff}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c19;--card:#172824;--ink:#e3efea;--sub:#93aaa2;--line:#2e4740;--acc:#59c7a5;--on:#08211a}}
@@ -128,11 +131,11 @@ async function refresh(){
   branches={};
   const at=load('banks:at',null);
   $('status').textContent=!banks?'データを取得できません。アプリ内のプレビューでは外部通信ができないことがあります。ファイルを保存して、SafariやChromeなどのブラウザで開いてください。'
-    :(r.fresh&&navigator.onLine?'最新データを取得しました：':'通信できないため保存済みデータを表示中：')+new Date(at).toLocaleString('ja-JP');
-  if(bank) await openBank(bank); else render();
+    :(r.fresh&&navigator.onLine?'最新データを取得しました：':'通信できないため保存済みデータを表示中：')+(at?new Date(at).toLocaleString('ja-JP'):'保存日時不明');
+  if(bank) await openBank(bank,true); else render();
 }
-async function openBank(code){
-  bank=code; q=''; render();
+async function openBank(code,keepQ){
+  bank=code; if(!keepQ) q=''; render();
   if(!branches[code]){
     const r=await get('branches/'+code+'.json','br'+code);
     if(r.data) branches[code]=r.data;
